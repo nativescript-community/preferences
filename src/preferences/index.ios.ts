@@ -21,15 +21,49 @@ class ObserverClass extends NSObject {
 export class Preferences extends Common {
     userDefaults = NSUserDefaults.standardUserDefaults;
     private mNativeObservers: { [k: string]: NSObject } = {};
+    // only kept while 'change' has listeners, to find which keys changed
+    private mSnapshot: NSDictionary<string, any> = null;
     constructor() {
         super();
         this.registerDefaultsFromSettingsBundle();
-        Application.ios.addNotificationObserver(NSUserDefaultsDidChangeNotification, () => {
+        Application.ios.addNotificationObserver(NSUserDefaultsDidChangeNotification, () => this.notifyChangedKeys());
+    }
+
+    // NSUserDefaultsDidChangeNotification carries no key: diff with the last snapshot, like Android's 'change' event
+    private notifyChangedKeys() {
+        const previous = this.mSnapshot;
+        if (!previous) {
+            return;
+        }
+        const current = this.userDefaults.dictionaryRepresentation();
+        this.mSnapshot = current;
+        const changedKeys: string[] = [];
+        const currentKeys = current.allKeys;
+        for (let index = 0; index < currentKeys.count; index++) {
+            const key = currentKeys.objectAtIndex(index);
+            if (!Preferences.isSameValue(previous.objectForKey(key), current.objectForKey(key))) {
+                changedKeys.push(key);
+            }
+        }
+        const previousKeys = previous.allKeys;
+        for (let index = 0; index < previousKeys.count; index++) {
+            const key = previousKeys.objectAtIndex(index);
+            if (current.objectForKey(key) == null) {
+                changedKeys.push(key);
+            }
+        }
+        for (const key of changedKeys) {
             this.notify({
                 eventName: 'change',
-                object: this
+                object: this,
+                key
             });
-        });
+        }
+    }
+
+    // the runtime hands back strings, numbers and booleans as JS primitives and collections as JS arrays/objects
+    private static isSameValue(previous: any, current: any) {
+        return previous === current || (previous != null && typeof current === 'object' && JSON.stringify(previous) === JSON.stringify(current));
     }
     public setValue(key: string, value: any) {
         this.userDefaults.setValueForKey(value, key);
@@ -46,6 +80,9 @@ export class Preferences extends Common {
     }
 
     onListenerAdded(eventName: string, count: number): void {
+        if (eventName === 'change' && count === 1) {
+            this.mSnapshot = this.userDefaults.dictionaryRepresentation();
+        }
         if (eventName.startsWith('key:') && count === 1) {
             const key = eventName.replace('key:', '');
             if (!this.mNativeObservers[key]) {
@@ -56,6 +93,9 @@ export class Preferences extends Common {
         }
     }
     onListenerRemoved(eventName: string, count: number): void {
+        if (eventName === 'change' && count === 0) {
+            this.mSnapshot = null;
+        }
         if (eventName.startsWith('key:') && count === 0) {
             const key = eventName.replace('key:', '');
             if (this.mNativeObservers[key]) {
