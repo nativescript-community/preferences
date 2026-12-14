@@ -1,1 +1,1 @@
-window.navigationData = "data:application/octet-stream;base64,H4sIAAAAAAAAA4uuVipJrShRslIKKEpNSy1KzUtOLVbSUSpILMkACibnJBYXpxbrI0nqZZTk5gBVZGfmpShZGRpZ1MYCAJCC+P1FAAAA"
+window.navigationData = "eJyLrlYqSa0oUbJSCihKTUstSs1LTi1W0lEqSCzJULJSSs5JLC5OLdZHktTLKMnNUdJRys7MS1GyMjSyqI0FAEj2F6I="
