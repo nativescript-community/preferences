@@ -1,7 +1,12 @@
 import { Common } from './index.common';
-import { Application } from '@nativescript/core';
 
 declare let UIApplicationOpenSettingsURLString: any;
+
+// platforms/ios/src/PreferencesKeyObserver.h
+declare class PreferencesKeyObserver {
+    static startObservingWithHandler(handler: (key: string) => void): void;
+    static stopObserving(): void;
+}
 
 @NativeClass
 class ObserverClass extends NSObject {
@@ -24,13 +29,8 @@ export class Preferences extends Common {
     constructor() {
         super();
         this.registerDefaultsFromSettingsBundle();
-        Application.ios.addNotificationObserver(NSUserDefaultsDidChangeNotification, () => {
-            this.notify({
-                eventName: 'change',
-                object: this
-            });
-        });
     }
+
     public setValue(key: string, value: any) {
         this.userDefaults.setValueForKey(value, key);
     }
@@ -46,6 +46,9 @@ export class Preferences extends Common {
     }
 
     onListenerAdded(eventName: string, count: number): void {
+        if (eventName === 'change' && count === 1) {
+            PreferencesKeyObserver.startObservingWithHandler((key) => this.notify({ eventName: 'change', object: this, key }));
+        }
         if (eventName.startsWith('key:') && count === 1) {
             const key = eventName.replace('key:', '');
             if (!this.mNativeObservers[key]) {
@@ -56,6 +59,9 @@ export class Preferences extends Common {
         }
     }
     onListenerRemoved(eventName: string, count: number): void {
+        if (eventName === 'change' && count === 0) {
+            PreferencesKeyObserver.stopObserving();
+        }
         if (eventName.startsWith('key:') && count === 0) {
             const key = eventName.replace('key:', '');
             if (this.mNativeObservers[key]) {

@@ -1,0 +1,5 @@
+module PreferencesObserver {
+  umbrella header "PreferencesObserverHeader.h"
+  export *
+  module * { export * }
+}
